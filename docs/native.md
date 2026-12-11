@@ -462,7 +462,7 @@ for the screen it was asked from, so `kavAction` on one of those works while tha
 | `live.vehicle.open` | `{"key", "plate", "line", "to", "mode", "lat", "lon", "at"}` | A vehicle opened on Live: tapped on the map, in the list or on a stop's card. `key` is the one `vehicles` gives, `at` when it last said where it was (seconds). Kav's own opens its card, for a vehicle of those around. Needs `"api": 5`. | `ui/LiveScreen.kt:363` |
 | `live.stop.open` | `{"stop", "name"}` | A stop tapped on Live's map. `stop` is `null` for one that isn't the timetable's. Kav's own opens its card, for a stop of those around. Needs `"api": 5`. | `ui/LiveScreen.kt:366` |
 | `stop.alerts.open` | `{"stop", "name"}` | The Alerts button on a stop's board. Kav's own opens its line alerts while that board is open. Needs `"api": 5`. | `ui/Stations.kt:405` |
-| `line.alerts.save` | `{"alerts": [{"id", "stop", "name", "lines", "days", "from", "to", "toward"}]}`, the whole list as it would be kept | A line alert added or deleted. `days` has bit 0 for Sunday, `from` and `to` are minutes of the day, `toward` (a train station's) the places the trains end. Kav's own keeps the list given. Needs `"api": 5`. | `MainActivity.kt:484` |
+| `line.alerts.save` | `{"alerts": [{"id", "stop", "name", "lines", "days", "from", "to", "toward", "kind", "walk", "warnMin", "leave"}]}`, the whole list as it would be kept | A line alert added or deleted. `days` has bit 0 for Sunday, `from` and `to` are minutes of the day, `toward` (a train station's) the places the trains end. `kind` is left out for an alert of the next rides' times, `"leave"` for one of when to leave (`walk`: the minutes of the walk to the stop) and `"last"` for one before the day's last ride (`warnMin`: how many minutes before; `leave`: `true` when it says when to leave for that ride too, by `walk`). Kav's own keeps the list given. Needs `"api": 5`. | `MainActivity.kt:484` |
 | `line.getoff` | `{"number", "operator", "stop", "name", "index"}` | "Get off here" on a line's page: the trip on board to that stop. `index` is the stop's place on the way shown, from zero. Kav's own works while that page is open. Needs `"api": 5`. | `ui/Lines.kt:1638` |
 | `report.send` | `report`'s args, with `"about"`, `"issue"`, `"line"` and `"words"` | "Fill in the ministry's form" at the end of a report. Never told who reports it: the rider's name, phone, ID and photos stay in Kav's form. Kav's own opens the form while that step is open. Needs `"api": 5`. | `ui/Report.kt:939` |
 | `place.pick` | `{"place": {"name", "detail", "lat", "lon", "type", "mode"}, "title"}` | A place chosen in Kav's place search (a result, a saved place, a recent one, a stop), for any end of a trip. `title` is the search's heading. Kav's own uses the place given, so `kavAction` can give another; while the search is open. Needs `"api": 5`. | `ui/Pickers.kt:223` |
@@ -497,7 +497,7 @@ The ride `pay` is told, from a ride's own Pay button and the trip's notification
 ```
 
 `section` is `bus`, `train`, `lightrail` or `any`; `mode` the GTFS route type; `dep` in seconds. With an extension
-on `pay`, Kav's Pay buttons show without Rav-Pass, its permissions or the ticket reader (the trip notification's Pay,
+on `pay`, Kav's Pay buttons show without Rav-Pass, egg or Kav payments (the trip notification's Pay,
 the Pay tile and the reminder to make a train's exit ticket too), and Settings' Paying says "With <your name>".
 
 ### Screen parts
@@ -573,7 +573,7 @@ when the part next shows.
 | `nav.wait.details` | `{"trip", "leg", "index", "option"}` | In a step's Wait for card, after how busy the line usually is, once for each line the rider can take there. `leg` is that line's ride, `index` its place in `trip.legs`, `option` the line's place among them (0 the planned one). Kav draws nothing here itself. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:876` |
 | `nav.ride.details` | `{"trip", "leg", "index"}` | In a step's Ride card, after the line's row and above paying. `leg` is the ride the rider chose, `index` its place in `trip.legs`. Kav draws nothing here itself. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:922` |
 | `nav.banner` | `{"trip", "step", "kind", "leg", "index", "shown"}` | Under navigation's row of step dots, as wide as the row. `step` is the step the trip is on (from zero) and `kind` its kind (as in [trip events](hooks.md#the-riders-trips-tripshistory-and-tripsfollow-api-5)); `leg` is that step's leg, for a wait or a ride the line the rider chose, and `index` its place in `trip.legs` (`null` and `-1` for a step with no leg of its own, as a walk, the start and the end); `shown` is the step whose card the rider swiped to (Kav 5.2). Made again as the trip moves on to another step, the rider picks another line or swipes to another card. Kav draws nothing here itself: each view sits on a glass card as wide as the row of dots, since it's over the map, and with no view navigation looks as it always did. Needs `"api": 5`: a Kav with API 4 has no such part, and `kav.part` throws there. | `ui/Navigate.kt:464` |
-| `ride.pay` | `{"trip", "leg", "index"}` | The pay row of a ride's card, on a trip's page, in navigation's cards and on Home's current trip card: "Pay for this ride" (or a station's) and what to do, under which Kav shows the ride's ticket instead once it has one (and then no part). `leg` is the ride, `index` its place in `trip.legs`. Replaced, your view sits in Kav's own rounded row and is all of it, so its taps are yours. Kav 5.1 and older have no such part, and `kav.part` throws there. | `ui/RavPass.kt:337` |
+| `ride.pay` | `{"trip", "leg", "index"}` | The pay row of a ride's card, on a trip's page, in navigation's cards and on Home's current trip card: "Pay for this ride" (or a station's) and what to do, under which Kav shows the ride's ticket instead once it has one (and then no part). `leg` is the ride, `index` its place in `trip.legs`. Replaced, your view sits in Kav's own rounded row and is all of it, so its taps are yours. On navigation's ride card a bus ride's own row is a pay button beside its line instead: your views before and after it sit under the line, in that rounded row, and a replacement takes the button's place too. Kav 5.1 and older have no such part, and `kav.part` throws there. | `ui/RavPass.kt:337` |
 | `share.targets` | `{"link"}` | The share sheet's row of targets. | `ui/ShareSheet.kt:588` |
 | `ticket.codes` | `ticket.header`'s, with `"code"` and `"codes"` | The ticket's codes and the line under them. `code` is the one shown, from zero. | `ui/TicketCard.kt:311` |
 | `pay.setup` | `{"page": "get" \| "allow" \| "reader" \| "done"}` | The paying setup popup's page. | `ui/PaySetup.kt:137` |
@@ -624,12 +624,12 @@ Each box is in the picture's pixels, which are your overlay view's. `kind` is `b
 or a toggle; what it holds is part of it), `field` (text can be typed in it), `card` (a surface that draws its own
 background, like a card, the tab bar or a sheet; what it holds is part of it, so no empty background is left behind),
 `text` or `image`, in the order the screen has them, at most 300. A box cut off by what holds the piece (a list's edge
-it slides past, under a title) or by the screen's edge says where in `cut`, a list of its sides (`"cut": ["top"]`):
-the box's edge there is no edge anyone sees. A whole box has no `cut`, and Kav 5.2.5 and older never give one. A
-piece smaller than 4 px isn't given, nor a button or field taking more than half of the screen, or a card more than
-nine tenths of it (those are looked into for their own pieces), nor one all covered by what is drawn over it, like a
-page open over another. The picture is `null` and the pieces `[]` when Kav isn't in front or the picture couldn't be
-taken. The picture is yours: `recycle()` it when you're done.
+it slides past, under a title) or by the screen's edge says where in `cut`, a list of its sides (`"cut": ["top"]`): the
+box's edge there is no edge anyone sees. A whole box has no `cut`, and Kav 5.2.5 and older never give one. A piece
+smaller than 4 px isn't given, nor a button or field taking more than half of the screen, or a card more than nine
+tenths of it (those are looked into for their own pieces), nor one all covered by what is drawn over it, like a page
+open over another. The picture is `null` and the pieces `[]` when Kav isn't in front or the picture couldn't be taken.
+The picture is yours: `recycle()` it when you're done.
 
 What you are never given: a piece's text, description or value, and what is typed. Each field's inside is painted
 over in its own color in the picture, so a search, a name or a password typed in Kav isn't in it. Everything else
@@ -706,13 +706,20 @@ kav.addTicket(new JSONObject()
     .toString());
 ```
 
-The ticket goes into Kav's own tickets, as one Kav read from Rav-Pass does: on Home's pay card, on its ride, as the
-live ticket notification, in Settings › Paying › Ride history and Home's "This month". From any thread. `key` is
+The ticket goes into Kav's own tickets, as one Kav payments read from Rav-Pass or egg does: on Home's pay card, on
+its ride, as the live ticket notification, in Settings › Paying › Ride history and Home's "This month". From any thread. `key` is
 your own id for it; Kav keeps it as `"ext:<your id()>:<key>"`, the key `ticket.open` names, and the same key again
 updates it. `kind` is `BUS`, `TRAIN` or `LIGHT_RAIL`; a train ticket with `needsExit` is an entrance, which the next
 bus's Pay asks about. Times are in milliseconds; `price` in agorot. Each code is a passenger's QR code, drawn by
 Kav. It ends at `validUntil`, and stays when your extension is switched off or removed. A ticket that isn't right
 (no key, another kind, `validUntil` not after `boughtAt`) throws.
+
+Two fields say which ride the ticket goes with, when you know them: `plate`, the number plate of the bus it was paid on
+(`"12-345-67"`, digits are what count), and `stop`, the stop it was boarded at (`"il.mot/gtfs/stop/21345"`). Riders never
+see them. A ride's card shows a ticket of its kind and line paid within an hour of the ride; with a `plate`, only on the
+ride whose live bus has that plate, where Kav knows it; else with a `stop`, only on rides boarded at that stop. So a
+second bus of the same line soon after, or the same line back from across the street, isn't shown your ticket. A plate
+or stop Kav can't read is left out.
 
 ### Hooks into Kav itself
 
