@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png"></a>
+  <a href="https://www.buymeacoffee.com/Noamm"><img alt="Buy Me A Coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-orange.png" height="37"></a>
 </p>
 
 Tools for writing extensions for [Kav](https://kavapp.link), the open-source Android transit app. An extension
