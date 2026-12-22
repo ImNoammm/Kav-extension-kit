@@ -43,7 +43,7 @@ function build(folder) {
 // What Kav tells the rider, line by line. Kav words each line itself; these are the kit's descriptions.
 const TOLD = {
   'kind': 'what it is', 'screens': 'has its own screens', 'tab': 'has a page you can pin as a tab', 'home': 'can replace the Home screen',
-  'look': 'changes how Kav looks', 'adds': 'adds', 'slot-home': 'can add a card to the Home screen', 'slot-results': 'can add a line to trip results',
+  'look': 'changes how Kav looks', 'language': 'puts Kav in another language', 'adds': 'adds', 'slot-home': 'can add a card to the Home screen', 'slot-results': 'can add a line to trip results',
   'slot-trip': "can add to a trip's page", 'slot-stop': 'can add to stop boards', 'widgets': 'adds widgets to the home screen', 'sees-searches': 'sees trip searches',
   'changes-results': 'changes results', 'keeps-data': 'keeps its settings on the phone', 'native': 'runs its own Android code: full access',
   'permissions': 'asks for permissions', 'actions': 'takes over', 'parts': "changes parts of Kav's screens",
@@ -51,7 +51,7 @@ const TOLD = {
 };
 
 function describe(m) {
-  say(`  ${m.displayName} (${m.name}) ${m.version}, release ${m.release}${m.isTheme ? ', a theme' : ''}`);
+  say(`  ${m.displayName} (${m.name}) ${m.version}, release ${m.release}${m.isTheme ? ', a theme' : m.isLanguage ? ', a language' : ''}`);
   if (m.displayNameHe) say(`  in Hebrew  ${m.displayNameHe}`);
   for (const c of m.contributions) say(`  does       ${c.capability} as "${c.id}"`);
   if (m.native) say(`  native     ${m.native.entry}, from ${m.native.dex}`);
@@ -65,6 +65,7 @@ function describe(m) {
     ...(m.theme.outline ? [`${m.theme.outline} outlines`] : []),
     ...(m.theme.map ? [`the map toned in ${Object.keys(m.theme.map).join(', ')}`] : []),
     ...(m.theme.skin ? [`a skin of ${Object.keys(m.theme.skin.pieces).length} pieces${m.theme.skin.background ? ' and a background' : ''}`] : [])].join(', ')}`);
+  if (m.language) say(`  language   ${m.language.name} (${m.language.code}, ${m.language.direction}): ${m.language.texts} texts, from ${m.language.words}`);
   for (const l of riderLines(m)) {
     say(`  riders see ${TOLD[l.what]}${l.detail.length ? `: ${l.detail.join(', ')}` : ''}`);
     if (l.note) say(`             from the publisher: ${[l.note.en, l.note.he].filter(Boolean).join(' / ')}`);
