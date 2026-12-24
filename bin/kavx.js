@@ -18,15 +18,17 @@ const HELP = `kavx, the Kav extension developer kit
                                          is one extension) into one bundle, the .kavb a GitHub Release carries
                                          [--out <file.kavb>] [--name <the source's name, as riders see it>]
                                          [--icon <the source's picture: a PNG or JPEG, at most 256 KB and 1024 px>]
+                                         [--banner <a wide picture for the source's page, about 1200 by 700: a PNG or JPEG, at most 2 MB>]
+                                         [--screenshots <a folder of up to 8 pictures for its page, in the order of their names>]
   kavx verify <file.kavb>                read a bundle the way Kav does: its extensions and what each can do
   kavx link github <owner/repo>          the "Add to Kav" link for a source
   kavx hooks <file.kavb>                 the functions of Kav's its extensions declare they hook, as Kav's release
                                          gate lists them (android/hook/declared.txt)
 `;
 
-const OPTIONS = { out: { type: 'string' }, name: { type: 'string' }, icon: { type: 'string' }, kav: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
+const OPTIONS = { out: { type: 'string' }, name: { type: 'string' }, icon: { type: 'string' }, banner: { type: 'string' }, screenshots: { type: 'string' }, kav: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
 // The options each command reads. Any other is refused, so a misplaced one is never silently ignored.
-const TAKES = { check: ['kav'], bundle: ['out', 'name', 'icon'], verify: [], link: [], hooks: [] };
+const TAKES = { check: ['kav'], bundle: ['out', 'name', 'icon', 'banner', 'screenshots'], verify: [], link: [], hooks: [] };
 // The functions each Kav version's release build has, for declared hooks (tools/hookable.js).
 const HOOKABLE = new URL('../api/hookable/', import.meta.url).pathname;
 
@@ -108,7 +110,10 @@ const commands = {
     const root = need(folder, "the source's folder, or one extension's");
     const name = o.name ?? path.basename(path.resolve(root));
     const built = foldersOf(root).map((f) => { say(path.relative(process.cwd(), f) || f); return build(f); });
-    const b = bundle(built, name, o.icon ? fs.readFileSync(o.icon) : null);
+    const b = bundle(built, name, o.icon ? fs.readFileSync(o.icon) : null, {
+      banner: o.banner ? fs.readFileSync(o.banner) : null,
+      screenshots: o.screenshots ? fs.readdirSync(o.screenshots).filter((n) => /\.(png|jpe?g)$/i.test(n)).sort().map((n) => fs.readFileSync(path.join(o.screenshots, n))) : [],
+    });
     const out = o.out ?? `${path.basename(path.resolve(root))}${BUNDLE.suffix}`;
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     fs.writeFileSync(out, b.archive);
