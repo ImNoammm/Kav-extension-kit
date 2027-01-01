@@ -74,7 +74,7 @@ Kav" link for it.
 |---|---|
 | [docs/native.md](docs/native.md) | Building, the API, the crash guard, logs, trying it on a phone |
 | [docs/hooks.md](docs/hooks.md) | Every hook, every field it is given, every answer it may give |
-| [docs/screens.md](docs/screens.md) | Cards on Kav's screens, pages, settings, a Home body, block trees, themes |
+| [docs/screens.md](docs/screens.md) | Cards on Kav's screens, pages, settings, a Home body, block trees, themes, languages, widgets |
 | [docs/format.md](docs/format.md) | The bundle, the manifest field by field, sources and links |
 | [docs/what-riders-see.md](docs/what-riders-see.md) | What Kav tells riders about your extension |
 | [docs/riders-wording.md](docs/riders-wording.md) | The names of the screens and switches a rider meets, in English and Hebrew |

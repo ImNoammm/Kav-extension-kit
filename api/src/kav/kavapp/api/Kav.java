@@ -10,7 +10,10 @@ import android.content.Context;
 public interface Kav {
     /** This API's version. A newer Kav keeps every method of an older one. 2: map, provide, home, onSettings, pickPlace, settingsScreen.
      *  3: KavUi's multi-line textField, iconButton and pages. 4: action, kavAction, part, addTicket, hook, hooked, deoptimize, kavClassLoader. 5: prefs, trips, onTrip, widget, refreshWidget, stops, vehicles, departures, addRides, capture, captureBehind, pieces,
-     *  plan, switchTrip, alarm, onAlarm, pickFile. */
+     *  plan, switchTrip, alarm, onAlarm, pickFile; newer than Kav 5.5, KavUi's typeface and closeSheet, KavMap's marker beside its
+     *  place, allows, onStop, setSettings, plan's stops, switchTrip's off, and a trip event's stops, step.reachAt,
+     *  step.boardAt and "reach", drives, openIntent, KavMap's lines and areas under Kav's stops,
+     *  nav.banner's eta. */
     int API = 5;
 
     int apiVersion();
@@ -23,6 +26,11 @@ public interface Kav {
 
     String locale();
 
+    /** API 5. The language the rider reads Kav in: an added language's code, as its maker gives it ("fr", "pt-BR"), else
+     *  locale(). For an extension with words of its own in that language; one without them uses locale(), which stays
+     *  "en" or "he", the one the rider picked for what isn't in their language. */
+    default String language() { return locale(); }
+
     /** API 5. Rider display settings as JSON: stopNames ("en" or "he"), clock (12 or 24), and locale. */
     default String prefs() { return "{}"; }
 
@@ -34,16 +42,29 @@ public interface Kav {
     default String trips() { return null; }
 
     /** API 5. Told about the trip the rider follows (Start on a trip's page), as JSON text: {"event", "trip", "from",
-     *  "to", "step", "eta", "reason"}. event: "start", "step" (the rider moved on to another step), "replan" (a new route
-     *  on the way), "eta" (Kav's estimate of when the trip gets there moved to another minute, also with Kav in the
-     *  background), "alight" (its estimate of step.alightAt moved to another minute, also in the background; when both
-     *  did, right after "eta") or "end" (reason "arrived", or "ended" when the rider ended it before). eta: when the
-     *  trip gets there as Kav estimates it now, in seconds since 1970, the trip notification's "Arrive". step.alightAt:
-     *  for a ride or a wait, when its ride gets to the stop the rider gets off at, as Kav estimates it now (as its
-     *  warning that a change won't work does), in seconds since 1970; null for other steps. A trip already under way is
-     *  told at once, as "start". Only while the rider allows it on the extension's page; on a thread of Kav's, never the
-     *  main one. null stops it. Needs a contribution with capability "trips.follow"; without it, it throws. */
+     *  "to", "step", "eta", "reason"}. event: "start", "step" (the rider moved on to another step), "replan" (a new
+     *  route on the way), "eta" (Kav's estimate of when the trip gets there moved to another minute, also with Kav in
+     *  the background), "alight" (its estimate of step.alightAt moved to another minute, also in the background; when
+     *  both did, right after "eta") or "end" (reason "arrived", or "ended" when the rider ended it before). eta: when
+     *  the trip gets there as Kav estimates it now, in seconds since 1970, the trip notification's "Arrive".
+     *  step.alightAt: for a ride or a wait, when its ride gets to the stop the rider gets off at, as Kav estimates it
+     *  now (as its warning that a change won't work does), in seconds since 1970; null for other steps. step.reachAt: on
+     *  a walk, when the rider gets to its end at the plan's pace from where they are; step.boardAt: on a walk to a ride
+     *  or a wait, when that bus leaves the stop (its live time when Kav has one), null when canceled; "reach" when
+     *  either moved to another minute, right after "eta" and "alight". A trip already under way is told at once, as
+     *  "start". Only while the rider allows it on the extension's page; on a thread of Kav's, never the main one. null
+     *  stops it. Needs a contribution with capability "trips.follow"; without it, it throws. Each event also has stops:
+     *  the trip's stops on the way, as the rider set them, each {"name", "lat", "lon", "stay", "legIndex"}, legIndex the
+     *  leg that leaves it. */
     default void onTrip(TripListener listener) {}
+
+    /** API 5. Whether the rider has one of the extension's switches on now, on its page in Settings › Extensions: capability
+     *  is "trips.history", "trips.follow", "slot.home", "slot.results", "slot.trip" or "slot.stop". Another one, or one the
+     *  manifest has no contribution with, throws. Only its own switches, never another extension's. From any thread. To
+     *  take the rider to that page: kavAction("settings.page.open", activity, {"page": "extensions", "extension": id()});
+     *  another extension's id opens the list of extensions. Kav 5.5 and older don't have allows (it throws
+     *  NoSuchMethodError or AbstractMethodError there), and open the list of extensions for that page. */
+    default boolean allows(String capability) { return false; }
 
     /** API 5. A home screen widget's content, for a widget the manifest declares in "widgets" (with a contribution with
      *  capability "widget.provide"; without it, it throws). Kav owns the widgets on the home screen; the rider places one
@@ -57,9 +78,10 @@ public interface Kav {
     /** API 5. Stops from Kav's timetable on the phone. query, as JSON text: {"near": [lat, lon], "name", "mode", "code",
      *  "limit"}, each optional; the stops that match all given, nearest first with near, else by name, at most limit (20
      *  by default, 200 at most; with a mode other than bus, no cap). mode is the GTFS route type of a stop's lines (a
-     *  train station 2). Answers a JSON array of {"stop", "code", "name", "nameHe", "city", "lat", "lon", "mode",
-     *  "platform"}, name as Kav shows it and nameHe the timetable's own, with "metres" when near is given; null until the
-     *  timetable has loaded. From any thread. */
+     *  train station 2). Answers a JSON array of {"stop", "code", "name", "nameHe", "nameEn", "city", "lat",
+     *  "lon", "mode", "platform"}, name as Kav shows it, nameHe and nameEn the timetable's own in each language (nameEn ""
+     *  where it has none; Kav 5.5 and older don't give it), with "metres" when near is given; null until the timetable has
+     *  loaded. From any thread. */
     default String stops(String query) { return null; }
 
     /** API 5. The live vehicles Kav has, as its Live tab and a line's page show them. query: {"line": "<number>"}, every
@@ -81,8 +103,8 @@ public interface Kav {
      *  array of {"key", "kind", "line", "from", "to", "at", "riders", "band", "price"}, kind "BUS", "TRAIN" or
      *  "LIGHT_RAIL", at in milliseconds, band the fare's reach in km, price in agorot. The same key again updates that ride;
      *  {"key", "removed": true} takes that ride of this extension out (one its pay service cancelled). Kav keeps the key as
-     *  "ext:<id()>:<key>", as with addTicket. An extension installed from a bundle file gets a new id() with each file, so
-     *  for it a key also covers the rides an earlier bundle file of the same name left under that key. A ride that isn't
+     *  "ext:<id()>:<key>", as with addTicket. A key also covers the rides and tickets an extension of the same name left
+     *  under that key from another source (a new id() with each bundle file, or a bundle file and then its GitHub source). A ride that isn't
      *  right throws. From any thread. */
     default void addRides(String rides) {}
 
@@ -118,21 +140,40 @@ public interface Kav {
     default String pieces() { return "[]"; }
 
     /** API 5. Kav's own trip planner, as Kav's search asks it. query, as JSON text: {"from": [lat, lon], "to": [lat, lon],
-     *  "at", "way", "settings", "modes"}: at in seconds since 1970 (0 or none for now), way "d" to leave at it or "a" to
-     *  get there by it, settings the planner settings' four letters (pace s/n/f, walking l/n/m, changes n/f, time at the
-     *  stop t/n/r; the rider's own by default), modes the route types (all by default). Answers {"routes": [...]}, each
-     *  route as route rules get it with a "ref" Kav keeps it by for 15 minutes (for "results.add" and switchTrip); no
-     *  routes when it found none; null when the planner can't be reached. It asks the network: never on the main thread,
-     *  where it throws. A query that isn't right throws. */
+     *  "at", "way", "settings", "modes", "stops"}: at in seconds since 1970 (0 or none for now), way "d" to leave at it,
+     *  "a" to get there by it or "l" for the last way there that night (newer than Kav 5.5), settings the planner settings' four letters (pace s/n/f, walking l/n/m, changes n/f, time at
+     *  the stop t/n/r; the rider's own by default), modes the route types (all by default), stops the stops on the way, at
+     *  most 3, each {"name", "lat", "lon", "stay"}, stay the minutes there (0 to 60, 0 to pass by; none by default; Kav
+     *  5.5 and older ignore stops). Answers {"routes": [...]}, each route as route rules get it with a "ref" Kav keeps
+     *  it by for 15 minutes (for "results.add" and switchTrip); no routes when it found none; null when the planner can't
+     *  be reached. It asks the network: never on the main thread,
+     *  where it throws. A query that isn't right throws. Newer than Kav 5.5, "starts" in place of "from" plans from
+     *  several places at once: 1 to 8, each {"from": [lat, lon], "at"} (the soonest the rider can set out from it), way
+     *  "d", "a" or "l" (the last way there that night), stops as with from; the answer has each place's best route, with "start"
+     *  its index in starts. */
     default String plan(String query) { return null; }
 
+    /** API 5, newer than Kav 5.5. How long drives take, from the server that plans Kav's trips: its roads as for a taxi,
+     *  on empty roads (no traffic). query, as JSON text: {"drives": [{"from": [lat, lon], "to": [lat, lon]}, ...],
+     *  "road"}: 1 to 50 drives, 1,000 km in all in straight lines; road true for each one's road too. Answers {"drives": [...]}, one for each drive asked, in
+     *  order: {"seconds", "metres", "road"} (road an encoded polyline, five decimals, only when asked), or null where the
+     *  planner found no way; null as a whole when the server can't be reached or doesn't give drives. It asks the
+     *  network: never on the main thread, where it throws. A query that isn't right throws. Kav 5.5 and older don't
+     *  have it (NoSuchMethodError or AbstractMethodError). */
+    default String drives(String query) { return null; }
+
     /** API 5. The trip under way goes on with a route plan() gave, from where one of its rides ends, as Kav's own New
-     *  route from here does: change, as JSON text, {"ref", "after", "dep", "arr", "start", "walks"}, after the ride's
-     *  index in the trip's legs, dep and arr the trip's own as onTrip gives them, start and walks (optional) the route
-     *  laid out as for "results.add". True when it was switched; false for a ref it doesn't know, another trip, a ride
-     *  the rider is past, walks that don't reach the ride in time, stops on the way still ahead, or Kav's screen not
-     *  running. Only while the rider allows following trips; needs a contribution with capability "trips.follow",
-     *  without it, it throws. From any thread. */
+     *  route from here does: change, as JSON text, {"ref", "after", "dep", "arr", "start", "walks", "off"}, after the
+     *  ride's index in the trip's legs, dep and arr the trip's own as onTrip gives them, start and walks (optional) the
+     *  route laid out as for "results.add", off (optional) an earlier stop of that ride to get off at instead (a stop of
+     *  its stopList, a minute or more ahead of the bus; Kav 5.5 and older ignore it, so give it only when the trip event
+     *  has stops). True when it was switched; false for a ref it doesn't know, another trip, a ride the rider is past, a
+     *  route that doesn't start where the rider gets off and end where the trip does (within 500 metres), one whose first
+     *  ride leaves before they can be there, one plan() planned through other stops on the way than the ones still ahead,
+     *  or Kav's screen not running. Only while the rider allows following trips; needs a contribution with capability
+     *  "trips.follow", without it, it throws. From any thread. Newer than Kav 5.5, from a car ride the rider is in: after
+     *  the car leg's index and "car" the car going on, as results.add's, from where the rider is to where the route
+     *  starts; the car ride keeps its own start and time. */
     default boolean switchTrip(String change) { return false; }
 
     /** API 5. Wakes Kav at atMillis (milliseconds since 1970), with Kav closed too, and tells onAlarm's listener id once
@@ -144,11 +185,30 @@ public interface Kav {
     /** API 5. Told each of its alarms by id, on a thread of Kav's, never the main one. null stops it. */
     default void onAlarm(Alarm listener) {}
 
+    /** API 5. Told once when Kav stops calling this extension's code, with why: "off" (the rider switched it off, or Kav
+     *  did), "removed" (it or its source was removed), "blocked" (the security block list) or "update" (a new release of
+     *  it replaces this one, and starts at once). What its code started on its own (a notification, a thread, a timer)
+     *  keeps going until Kav closes, so stop it here; on "update" the new release can take over what this one showed. On
+     *  a thread of Kav's, never the main one: keep it quick, as Kav goes on without waiting for it. Set after Kav stopped
+     *  it (from a start() still running), it's told at once. null stops it. Kav 5.5 and older have neither it nor
+     *  Stopped: a call to it throws NoClassDefFoundError there, so catch LinkageError. */
+    default void onStop(Stopped listener) {}
+
     /** API 5. Android's picker over Kav's screen: its photo picker when types are all images ("image/*"), else its file
      *  picker for those MIME types (all files when types is null or empty). Told the file chosen as a content:// address
      *  this extension can read with the Context's ContentResolver while Kav runs, or null when the rider closed it. Called
      *  from any thread; told on the main thread. */
     default void pickFile(String[] types, Picked picked) {}
+
+    /** API 5, newer than Kav 5.5. One round button on a search's results, under the button that swaps the start and the
+     *  destination (manifest: a contribution with capability "results.button"; without it, it throws). Of the extensions
+     *  that set one, the one the rider switched on last has the button. look and tapped are told the search on screen, as
+     *  JSON text: {"from", "to", "stops", "at", "way"}, each place {"name", "lat", "lon"} (from with no place of its own is
+     *  where the rider is, and null until Kav knows where that is; to null until the rider picks one), stops the places on
+     *  the way, at in seconds since 1970 (0 for now), way "depart", "arrive" or "last". Called again when the look should
+     *  change (a tap set something up); null takes the button away. Kav 5.5 and older don't have it, nor ResultsButton: a
+     *  call throws NoClassDefFoundError there, so catch LinkageError. */
+    default void resultsButton(ResultsButton button) {}
 
     /**
      * A card on one of Kav's screens: "home", "results" (a line under each route of a search's results), "trip" or
@@ -175,12 +235,15 @@ public interface Kav {
      *     null for no routes.
      *   "board.stops": {} answered with {"stops", "lines"}; "board.departures": {"stop", "from", "limit"} answered with
      *     an array of departures.
-     *   API 5, "results.add": once Kav's own planner's routes are on screen, {"query", "routes", "trip"} (query has
-     *     "reason": "search", or "replan" for New route from here with the trip under way); answered with
-     *     [{"ref", "start", "walks"}]: routes from plan() put first, their walks before the first ride from start (in
-     *     seconds since 1970) taking the seconds walks gives each. Within 20 seconds.
+     *   API 5, "results.add": once Kav's own planner's routes are on screen, or it found none, {"query", "routes", "trip"} (query has
+     *     "reason": "search", or "replan" for New route from here with the trip under way, and "stops", the stops on the
+     *     way still ahead: asked with any only for a contribution that says "stops": true); answered with
+     *     [{"ref", "start", "walks", "car"}]: routes from plan() put first, their walks before the first ride from start (in
+     *     seconds since 1970) taking the seconds walks gives each; car (optional) a ride in a car before the route,
+     *     {"shape", "dep", "arr", "name"}, from where the search starts to where the route does. Within 20 seconds.
      * A route's legs have, from API 5, "liveDep" and "liveArr" (a ride's live times at the stops it's boarded and left
-     * at, null without them) and "turns" (a walk's turns: {"way", "street", "metres", "lat", "lon"}).
+     * at, null without them), "turns" (a walk's turns: {"way", "street", "metres", "lat", "lon"}) and "car" (a ride in a
+     * car's {"by", "name"}, kind "car"; null for every other leg).
      * Called on a thread of Kav's, never the main one, within the hook's deadline.
      */
     void provide(String name, Hook hook);
@@ -188,9 +251,17 @@ public interface Kav {
     /** Its settings as the rider set them, as JSON text ({} when it declares none). */
     String settings();
 
-    /** Told each time the rider changes one of its settings, with all of them as settings() gives them, on a thread of
-     *  Kav's, never the main one. null stops it. */
+    /** Told each time the rider changes one of its settings, or it changes some itself (setSettings), with all of them
+     *  as settings() gives them, on a thread of Kav's, never the main one. null stops it. */
     void onSettings(SettingsChanged changed);
+
+    /** API 5. Changes some of its own settings, as JSON text ({"key": value, ...}, keys its manifest declares), as if
+     *  the rider set them on its page: each value as that setting takes it, or none is changed. True when they were
+     *  saved; false when a key isn't declared, a value isn't one its setting takes, it changed them 30 times in the last
+     *  minute, or Kav stopped it (onStop). Its page shows the new values, its log says what changed, and onSettings'
+     *  listener is told as when the rider changes one, but not of a change made while it is being told of one. From any
+     *  thread. Kav 5.5 and older don't have it (it throws NoSuchMethodError or AbstractMethodError there). */
+    default boolean setSettings(String values) { return false; }
 
     /** Kav's own place search over the screen, the one the rider plans trips with (suggestions, their saved places, a pick on
      *  the map): told the place chosen, as JSON text ({"name", "lat", "lon"}), or null when the rider closed it. Called
@@ -217,6 +288,17 @@ public interface Kav {
     /** Run Kav's own handling of an action yourself, from inside your own handler too: no extension is asked. On the main
      *  thread. */
     void kavAction(String name, Context activity, String args);
+
+    /** API 5, newer than Kav 5.5. A tap for a notification of the extension's own that opens Kav and runs one of its
+     *  actions there, as a tap in Kav does: the extensions that hold it first, then Kav's own. name: "pay",
+     *  "ticket.open", "stop.open", "line.open" or "settings.page.open", with its args as JSON text as the action is
+     *  told them; another name throws. Kav opens even when it was closed, and waits for its extensions to start (6
+     *  seconds at most) before it runs the action. Set it as the notification's content intent or as one of its buttons'.
+     *  Unlike a tap through a service or a receiver, it opens Kav on Android 12 and newer. For pay and ticket.open
+     *  it is kept by Android with the notification; for the others, Kav keeps the action while it runs, and a tap after
+     *  Kav was closed opens Kav only. From any thread. Kav 5.5 and older don't have it (it throws NoSuchMethodError or
+     *  AbstractMethodError there). */
+    default android.app.PendingIntent openIntent(String name, String args) { return null; }
 
     /** Add a view before or after one of Kav's screen parts, or replace it (manifest: capability "part.<name>"). where:
      *  "before", "after" or "replace". The view is asked for each time the part shows, on the main thread; about: JSON
@@ -291,6 +373,11 @@ public interface Kav {
         void ring(String id);
     }
 
+    /** API 5. Kav stopped calling this extension's code (onStop), and why. */
+    interface Stopped {
+        void stopped(String reason);
+    }
+
     /** Its settings, all of them, as JSON text, after the rider changed one. */
     interface SettingsChanged {
         void changed(String settings);
@@ -304,6 +391,16 @@ public interface Kav {
     /** A hook's answer to its input, both JSON text. */
     interface Hook {
         String call(String input) throws Exception;
+    }
+
+    /** API 5. The results' round button (resultsButton). look: how it looks for this search, as JSON text, {"icon": one of
+     *  Kav's icon names, "label": its words for screen readers, "on": true for its icon in the accent color}, or null for no button
+     *  on this search; asked on the main thread each time the search changes or resultsButton is called again, so keep it
+     *  quick. tapped: a tap on it, on the main thread with the screen's Activity. */
+    interface ResultsButton {
+        String look(String search) throws Exception;
+
+        void tapped(Context activity, String search) throws Exception;
     }
 
     /** An action taken over: true when it was handled. activity: the screen's. */

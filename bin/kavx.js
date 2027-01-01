@@ -17,8 +17,9 @@ const HELP = `kavx, the Kav extension developer kit
   kavx bundle <folder>                   build every extension under <folder>/extensions/ (or <folder> itself, when it
                                          is one extension) into one bundle, the .kavb a GitHub Release carries
                                          [--out <file.kavb>] [--name <the source's name, as riders see it>]
+                                         [--name-he <its name for riders with Kav in Hebrew>]
                                          [--icon <the source's picture: a PNG or JPEG, at most 256 KB and 1024 px>]
-                                         [--banner <a wide picture for the source's page, about 1200 by 700: a PNG or JPEG, at most 2 MB>]
+                                         [--banner <a wide picture for the source's page, about 1200 by 900: a PNG or JPEG, at most 2 MB>]
                                          [--screenshots <a folder of up to 8 pictures for its page, in the order of their names>]
   kavx verify <file.kavb>                read a bundle the way Kav does: its extensions and what each can do
   kavx link github <owner/repo>          the "Add to Kav" link for a source
@@ -26,9 +27,9 @@ const HELP = `kavx, the Kav extension developer kit
                                          gate lists them (android/hook/declared.txt)
 `;
 
-const OPTIONS = { out: { type: 'string' }, name: { type: 'string' }, icon: { type: 'string' }, banner: { type: 'string' }, screenshots: { type: 'string' }, kav: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
+const OPTIONS = { out: { type: 'string' }, name: { type: 'string' }, 'name-he': { type: 'string' }, icon: { type: 'string' }, banner: { type: 'string' }, screenshots: { type: 'string' }, kav: { type: 'string' }, help: { type: 'boolean', short: 'h' } };
 // The options each command reads. Any other is refused, so a misplaced one is never silently ignored.
-const TAKES = { check: ['kav'], bundle: ['out', 'name', 'icon', 'banner', 'screenshots'], verify: [], link: [], hooks: [] };
+const TAKES = { check: ['kav'], bundle: ['out', 'name', 'name-he', 'icon', 'banner', 'screenshots'], verify: [], link: [], hooks: [] };
 // The functions each Kav version's release build has, for declared hooks (tools/hookable.js).
 const HOOKABLE = new URL('../api/hookable/', import.meta.url).pathname;
 
@@ -55,7 +56,7 @@ const TOLD = {
 function describe(m) {
   say(`  ${m.displayName} (${m.name}) ${m.version}, release ${m.release}${m.isTheme ? ', a theme' : m.isLanguage ? ', a language' : ''}`);
   if (m.displayNameHe) say(`  in Hebrew  ${m.displayNameHe}`);
-  for (const c of m.contributions) say(`  does       ${c.capability} as "${c.id}"`);
+  for (const c of m.contributions) say(`  does       ${c.capability} as "${c.id}"${c.stops ? ', with stops on the way too' : ''}`);
   if (m.native) say(`  native     ${m.native.entry}, from ${m.native.dex}`);
   for (const p of m.screens.pages) say(`  page       ${p.id}: ${p.title.en}${p.tab ? ' (can be pinned as a tab)' : ''}${p.entry ? '' : ' (opened from another page only)'}`);
   for (const s of m.screens.settings) say(`  setting    ${s.key} (${s.type}): ${s.label.en}, default ${JSON.stringify(s.default)}`);
@@ -110,7 +111,7 @@ const commands = {
     const root = need(folder, "the source's folder, or one extension's");
     const name = o.name ?? path.basename(path.resolve(root));
     const built = foldersOf(root).map((f) => { say(path.relative(process.cwd(), f) || f); return build(f); });
-    const b = bundle(built, name, o.icon ? fs.readFileSync(o.icon) : null, {
+    const b = bundle(built, name, o.icon ? fs.readFileSync(o.icon) : null, o['name-he'] ?? '', {
       banner: o.banner ? fs.readFileSync(o.banner) : null,
       screenshots: o.screenshots ? fs.readdirSync(o.screenshots).filter((n) => /\.(png|jpe?g)$/i.test(n)).sort().map((n) => fs.readFileSync(path.join(o.screenshots, n))) : [],
     });
@@ -122,7 +123,7 @@ const commands = {
   },
   verify([file]) {
     const b = readBundle(fs.readFileSync(need(file, 'a bundle file')));
-    say(`"${b.name || '(no name: Kav shows the repository\'s or the file\'s)'}", sha256 ${b.sha256}, ${b.size} bytes`);
+    say(`"${b.name || '(no name: Kav shows the repository\'s or the file\'s)'}"${b.nameHe ? ` (Hebrew: "${b.nameHe}")` : ''}, sha256 ${b.sha256}, ${b.size} bytes`);
     for (const e of b.extensions) {
       if (e.older) { say(`  ${e.name}: made for an older version of Kav (no Android code): Kav lists it and never runs it`); continue; }
       describe(e.manifest);

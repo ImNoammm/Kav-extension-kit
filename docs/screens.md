@@ -15,6 +15,7 @@ it from Kav's own components (`kav.ui()`), or hand Kav a block tree and let it d
 | Offer a Home screen of your own | `home.body` and a page called `home` | `kav.home(...)` |
 | Let the rider set things | `settings` | `kav.settings()`, `kav.onSettings(...)` |
 | Change how Kav looks | a theme (`"kind": "theme"`), or a `theme` contribution | nothing |
+| Put Kav in another language | a language (`"kind": "language"`) | nothing |
 | Put a widget on the phone's home screen (API 5) | `widget.provide` and `widgets` | `kav.widget(...)` |
 
 ## Cards on Kav's screens
@@ -44,7 +45,7 @@ kav.card("results") { context, about ->
 ```
 
 - A card shows once the extension is on, in the order the extensions were switched on. The
-  rider can turn each one off, and back on, at the end of its row under "It can" on the extension's page in
+  rider can turn each one off, and back on, with its switch in the "Settings" card on the extension's page in
   Settings › Extensions.
 - Kav calls `create` on the main thread each time the screen shows the card. Make the view quickly and load anything
   slow on a thread of your own. A call that runs past 3 seconds counts as a crash ([native.md](native.md)).
@@ -57,7 +58,7 @@ kav.card("results") { context, about ->
 ```json
 "contributions": [{ "id": "screens", "capability": "page.provide" }],
 "pages": [
-  { "id": "log", "title": { "en": "Rides", "he": "נסיעות" }, "tab": true },
+  { "id": "log", "title": { "en": "Rides", "he": "נסיעות" }, "tab": true, "icon": "tab.png" },
   { "id": "about", "title": { "en": "About" } }
 ]
 ```
@@ -70,13 +71,19 @@ kav.screen("log") { context, args -> RidesView(context, kav) }
   words (`en`); Hebrew (`he`) is optional.
 - Kav shows your view under its own header, with the page's title.
 - `"tab": true` lets the rider pin the page as a tab in Kav. You cannot pin it yourself.
+  A tap on the tab's icon while it is in front brings your page back to its top, as Kav's own tabs do: Kav scrolls
+  the outermost `ScrollView`, `ListView`, `GridView` or `WebView` in your view. One that scrolls another way (a
+  `RecyclerView`, say) stays where it is.
+- `"icon"` names a PNG in your extension, with a see-through background, for the tab's picture. Kav draws only its
+  shape, in the tab bar's own colors, at 22 dp. Without one, or with one Kav can't use (missing, not a PNG, over
+  256 KB or 1024 px, nothing see-through), the tab shows Kav's four squares. It never refuses your extension.
 - Kav offers "Open <title>" for each page on your extension's page in Settings › Extensions. `"entry": false` leaves
   that row out, for a page that only makes sense opened another way. A tab can't be `"entry": false`.
 - Pages without a `page.provide` contribution, or `page.provide` without pages, are refused.
 
 ## The Home body
 
-An extension can offer a Home screen of its own. The rider chooses it ("Use it as my Home screen"); switching the
+An extension can offer a Home screen of its own. The rider chooses it ("Use as my Home screen"); switching the
 extension on does not replace anything.
 
 ```json
@@ -131,7 +138,7 @@ code.
 
 A `key` is lower-case letters, digits, `.`, `_` and `-`, up to 40. A `label` needs English words.
 
-Kav draws them on your extension's page in Settings › Extensions, under "Its settings", always with Kav's own
+Kav draws them on your extension's page in Settings › Extensions, in its "Settings" card, always with Kav's own
 controls: a switch for a `toggle`, buttons or chips for a `choice`, a field for `text`, a stepper for a `number`
 (`step` at a time, never outside `min` and `max`), Kav's place search for a `place` and a `stop` (the same "Where
 to?" search riders plan with, with their saved places and a pick on the map), Kav's time entry for a `time`, its day
@@ -148,6 +155,20 @@ changes one:
 ```kotlin
 kav.onSettings { all -> pins.redraw(JSONObject(all)) }   // all of them, as kav.settings() gives them
 ```
+
+API 5: your code can change your own settings too, for a button of yours such as "Reset speeds":
+
+```kotlin
+val saved = kav.setSettings("""{"run-kmh": 10, "jog-kmh": 8}""")   // keys your manifest declares
+```
+
+Each value must be one its setting takes (a `number` within `min` and `max`, a `choice` one of its options, and so
+on), or none is changed and it answers `false`. Saved, your page shows the new values, your log says which settings
+changed (the value of a text, a place or a stop is never written there), and your `onSettings` listener is told, as when
+the rider changes one. A change you make while `onSettings` is telling you of one is saved but not told, so the two
+never go round. At most 30 changes a minute; after that it answers `false`, so save when the rider lets go of a slider,
+not while they drag it. Only your own settings, and only while Kav runs you. Kav 5.5 and older don't have it: there it
+throws `NoSuchMethodError` or `AbstractMethodError`, so catch that.
 
 ## Blocks
 
@@ -323,13 +344,92 @@ Samples: [themes/night-sea](../samples/themes/night-sea/manifest.json), colors, 
 [native/quiet-home](../samples/native/quiet-home/src/org/example/quiet/QuietHome.java), a theme with a setting that
 hides Home's suggestions card.
 
+## Languages
+
+Kav 6.0 or newer. A language is a package that says `"kind": "language"` in its manifest: Kav's words in another
+language. Kav itself comes in English, Hebrew, Arabic and Russian, and a language adds one more. Kav lists it
+apart from extensions and themes, and applies one at a time, with any theme and font. It is data, so leave out
+`"native"`: Kav reads its file of texts and runs nothing.
+
+```json
+{
+  "format": 1, "kind": "language", "minKav": 58, "api": 5,
+  "name": "my-language", "displayName": "My language", "version": "1.0.0", "release": 1,
+  "description": "Kav in my language.",
+  "language": { "name": "My language", "code": "xx", "direction": "ltr", "words": "words.json" }
+}
+```
+
+| `language` field | Rule |
+|---|---|
+| `name` | the language's name in itself, at most 24 characters: what riders choose it by |
+| `code` | its BCP 47 code (`"fr"`, `"pt-BR"`), for the names of days and months and the voice that reads alerts |
+| `direction` | `"ltr"` or `"rtl"`: which way Kav's screens read |
+| `words` | the path of a `.json` file in its folder, at most 2 MB |
+
+The words file is one JSON object, from Kav's English text to yours:
+
+```json
+{
+  "Settings": "...",
+  "{1} stops": "... {1}",
+  "From {1} to {2}": "{2} ... {1}",
+  "{1} km": { "by": 1, "one": "{1} ...", "few": "{1} ...", "other": "{1} ..." },
+  "Home": { "he": { "בית": "...", "דף הבית": "..." } }
+}
+```
+
+- `{1}` to `{9}` stand for what Kav fills in, a number or a name. Your text may put them in another order, or leave one
+  out. Two of them need words of Kav's between them, and a text needs at least one word besides them.
+- A text that fits exactly comes first, then the one with the most words of its own, so `"{1} more stops"` comes
+  before `"{1} stops"`.
+- **Counts.** `"by"` says which slot holds the number, and Android's plural rules for your `code` pick the form: `zero`,
+  `one`, `two`, `few`, `many`, `other`. `other` is required and stands for any you leave out. Kav has its own text for
+  one where English does (`"1 stop"`). A counted text is only used where that slot holds a
+  number.
+- **Two meanings.** Where one English text has different Hebrew in different places, `"he"` picks yours by the Hebrew
+  Kav has there, written exactly as in its source, with `{1}` to `{9}` as in the English. Each can be a count too. One
+  plain text serves all of them, when your language says them the same.
+- The names of days and months are Android's for your `code`. To bring your own, add them as texts: `"Tuesday"` and
+  `"December"`, and `"Tue"` and `"Dec"` for where there is little room (without those, the long ones show). The short
+  days are also Kav's own in line alerts.
+- Kav's texts are in its source: each `T("English", "Hebrew")`, and `PayEntry.t(ctx, "English", "Hebrew")`. In a copy of
+  it, `tools/texts.py list texts.json` writes them all, and `tools/texts.py check words.json` says what yours misses.
+- Arabic and Russian come with Kav, in this same format: `android/app/src/main/assets/lang`.
+
+**What isn't translated.** A text you leave out, or leave empty, shows in English or Hebrew, and so does one a newer Kav
+adds or rewords, so Kav works with any part of its texts done. The rider picks which of the two under Language and time;
+it starts as the one Kav was in.
+
+**Using it.** The rider applies it in Settings, Extensions, Languages, or in Settings, Language and time, beside Kav's
+own languages. Stop names and the map's names stay as the rider has them (Kav's own Arabic and Russian bring theirs). Alerts said out loud use the phone's voice for
+`code`; a phone without one says them in the rider's English or Hebrew. While your language is off or gone, and in safe
+mode, all of Kav is in that too.
+
+Not in your language: names of stops, streets and lines, service alerts, the texts of extensions that don't have it,
+a shared trip's picture, and what Android shows for Kav by itself (its name and its list of widgets).
+
+**Extensions in the rider's language.** An extension that has its own words in the language the rider picked, one of
+Kav's own or an added one, shows them, as it does Hebrew ones:
+
+- In code, `kav.language()` (API 5) is the language's `code`: `"ar"` or `"ru"` for Kav's own Arabic and Russian, else
+  `"en"` or `"he"` with none added. Look for yours in it, and use `kav.locale()` when you don't have it: that stays
+  `"en"` or `"he"`, the rider's choice for what isn't in their language. Kav 5.5 and older have no `language()`: catch
+  `LinkageError` and use `locale()`.
+- Arabic is right to left, and `kav.locale()` can be `"en"` there. Take the direction from your view
+  (`view.getLayoutDirection()`), not from `locale()`.
+- In the manifest, every text given as `{ "en", "he" }` takes more languages by their code (`"fr"`), and `displayNames`
+  and `descriptions` do for the name and the description: `"displayNames": { "fr": "..." }`. `"pt"` serves `"pt-BR"` too.
+
+Kav 5.5 and older list it as made for an older version of Kav, and don't run it.
+
 ## Home screen widgets
 
 API 5. Android only knows the widgets an app declares in its own manifest, and your code loads while Kav runs, so
 Kav owns the widgets: two of its own in the launcher's list, "Kav extension" (2 × 2) and "Kav extension, wide"
 (4 × 2), both resizable. As the rider places one, Kav asks which extension's widget it shows, and lists every widget
 of the extensions that are on. Your page in Settings › Extensions also has "Add <title> to the home screen" for each,
-which places the one of your `size`. Riders see "Adds widgets to your home screen" under "It can".
+which places the one of your `size`. Riders see "Home screen widgets" under "Details" on that page.
 
 ```json
 "contributions": [{ "id": "widgets", "capability": "widget.provide" }],
